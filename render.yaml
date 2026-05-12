@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: DocuFluxr-backend
+    env: docker
+    plan: free
+    branch: main
+    repo: https://github.com/MD-TARIQUE-ANWAR/DocuFluxr # Note: User needs to ensure this matches their repo
+    envVars:
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+      - key: FLASK_DEBUG
+        value: "False"
+      - key: PORT
+        value: "10000"
