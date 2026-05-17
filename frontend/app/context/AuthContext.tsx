@@ -42,6 +42,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             if (data.authenticated) {
                 setUser(data.user);
                 setIsLoggedIn(true);
+                if (
+                     data.user?.role === "admin" ||
+                     data.user?.role === "super_admin"
+) {
+  localStorage.setItem("isAdmin", "true");
+}
             } else {
                 setUser(null);
                 setIsLoggedIn(false);
@@ -59,11 +65,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         checkAuth();
     }, []);
 
-    const login = (userData: User) => {
-        setUser(userData);
-        setIsLoggedIn(true);
-    };
+   const login = (userData: any) => {
+    setUser(userData);
+    setIsLoggedIn(true);
 
+    if (
+        userData?.role === "admin" ||
+        userData?.role === "super_admin"
+    ) {
+        localStorage.setItem("isAdmin", "true");
+    }
+};
     const logout = async () => {
         try {
             await fetch(`${API_URL}/logout`, {

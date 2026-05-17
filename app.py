@@ -60,12 +60,26 @@ app.secret_key = os.getenv("FLASK_SECRET_KEY", "default-insecure-key-for-dev-onl
 
 # Session Config for Cross-Domain (Vercel <-> Render) vs Local
 # Require "None" and "Secure" for cross-site (prod), but "Lax" and "False" for local http
-is_production = os.getenv("FLASK_ENV") == "production" or not os.getenv("FLASK_DEBUG", "False").lower() in ("true", "1", "t")
+# Treat the app as production only when FLASK_ENV is explicitly set to 'production'
+is_production = os.getenv("FLASK_ENV", "development").lower() == "production"
 
-app.config.update(
-    SESSION_COOKIE_SAMESITE="None" if is_production else "Lax",
-    SESSION_COOKIE_SECURE=True if is_production else False,
-)
+app.config['SESSION_PERMANENT'] = False
+
+# Cookie settings: use secure, None samesite in production; permissive settings for local dev
+# In local dev over the Next.js proxy, requests are same-site, so Lax works and avoids
+# Chrome rejecting insecure SameSite=None cookies on plain HTTP.
+if is_production:
+    app.config.update(
+        SESSION_COOKIE_SAMESITE="None",
+        SESSION_COOKIE_SECURE=True,
+        SESSION_COOKIE_HTTPONLY=True
+    )
+else:
+    app.config.update(
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=False,
+        SESSION_COOKIE_HTTPONLY=True
+    )
 
 # Start ProxyFix
 # This fixes request.scheme to be 'https' when running behind a proxy (like Render)
@@ -74,7 +88,18 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 CORS(
     app,
     supports_credentials=True,
-    resources={r"/*": {"origins": "*"}}
+    resources={
+        r"/*": {
+            "origins": [
+                "http://localhost:3000",
+                "http://localhost:3001",
+                "http://127.0.0.1:3000",
+                "http://127.0.0.1:3001",
+                "http://10.31.97.225:3000",
+                "http://10.31.97.225:3001"
+            ]
+        }
+    }
 )
 
 # Configure Upload Folder
@@ -126,11 +151,16 @@ db = DatabaseManager(DB_PATH)
 # Automatically create or promote ADMIN_EMAIL to super_admin on startup
 def seed_super_admin():
     admin_email = os.getenv("ADMIN_EMAIL")
-    admin_password = os.getenv("ADMIN_PASSWORD") or "admin_shadab9262" # Default if not in env
-    
+    admin_password = os.getenv("ADMIN_PASSWORD") or "DocuFluxr@2026" # Default if not in env
+
+    # If ADMIN_EMAIL not set and we're in a non-production environment, create a local default super-admin
     if not admin_email:
-        print("[ADMIN SEEDER] Skipping: ADMIN_EMAIL not set in environment.", flush=True)
-        return
+        if not is_production:
+            admin_email = "tanwar72099@gmail.com"
+            print("[ADMIN SEEDER] ADMIN_EMAIL not set; creating default local super_admin for development.", flush=True)
+        else:
+            print("[ADMIN SEEDER] Skipping: ADMIN_EMAIL not set in environment.", flush=True)
+            return
         
     try:
         hashed_password = generate_password_hash(admin_password)
@@ -193,6 +223,18 @@ def debug_admin():
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
 
+
+@app.route("/debug/session", methods=["GET"])
+def debug_session():
+    """Temporary debug endpoint to inspect request cookies and server-side session."""
+    try:
+        cookies = dict(request.cookies)
+        server_session = {k: v for k, v in session.items()}
+        headers = {k: v for k, v in request.headers.items()}
+        return jsonify({"cookies": cookies, "session": server_session, "headers": headers})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
 # Check for LibreOffice at startup
 try:
     from libreoffice_converter import LibreOfficeConverter
@@ -252,9 +294,21 @@ def login():
         
         success, user_id, result = db.authenticate_user(email, password)
         if success:
+            user_success, user = db.get_user_by_id(user_id)
+
             session['user_id'] = user_id
-            session['user_name'] = result
-            return jsonify({"success": True, "message": "Logged in successfully", "user": {"name": result}})
+            session['user_name'] = user['name']
+            session['role'] = user['role']
+            session.modified = True
+            print(session)
+            return jsonify({
+    "success": True,
+    "message": "Logged in successfully",
+    "user": {
+        "name": user["name"],
+        "role": user["role"]
+    }
+})
         else:
             return jsonify({"error": result}), 401
     except Exception as e:
@@ -281,6 +335,10 @@ def get_current_user():
 def admin_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
+        print("[ADMIN_REQUIRED] Origin:", request.headers.get('Origin'))
+        print("[ADMIN_REQUIRED] Request cookies:", dict(request.cookies))
+        print("[ADMIN_REQUIRED] Session:", dict(session))
+
         if 'user_id' not in session:
             return jsonify({"error": "Unauthorized"}), 401
         

@@ -24,15 +24,22 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         setMounted(true);
     }, []);
 
-    useEffect(() => {
-        if (!isLoading && !isLoginPage) {
-            if (!isLoggedIn) {
-                router.push("/");
-            } else if (user?.role !== "admin" && user?.role !== "super_admin") {
-                router.push("/");
-            }
+   useEffect(() => {
+    if (!isLoading && !isLoginPage) {
+
+        if (!isLoggedIn) {
+            router.push("/admin/login");
+            return;
         }
-    }, [isLoading, isLoggedIn, user, router, isLoginPage]);
+
+        if (
+            user?.role !== "admin" &&
+            user?.role !== "super_admin"
+        ) {
+            router.push("/");
+        }
+    }
+}, [isLoading, isLoggedIn, user, router, isLoginPage]);
 
     if (!mounted || isLoading) {
         return (

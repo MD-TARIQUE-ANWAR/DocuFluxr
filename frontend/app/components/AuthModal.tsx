@@ -68,6 +68,17 @@ export default function AuthModal({ isOpen, onClose, onLogin, initialView = "log
       if (res.ok) {
         if (data.user) {
           setAuthLogin(data.user);
+          // If backend returned admin role, confirm session before redirecting.
+          if (data.user.role === "admin" || data.user.role === "super_admin") {
+            const meRes = await fetch(`${API_URL}/me`, { credentials: "include" });
+            const meData = await meRes.json();
+            if (meRes.ok && meData.authenticated) {
+              localStorage.setItem("isAdmin", "true");
+              try { window.location.replace("/admin"); } catch(e) { /* ignore */ }
+            } else {
+              setError("Admin login did not complete correctly. Please retry.");
+            }
+          }
         } else if (isSignUp) {
           setIsSignUp(false);
           setError("Account created! Please log in.");

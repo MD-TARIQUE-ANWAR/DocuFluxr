@@ -603,7 +603,7 @@ export default function SignPDFPage() {
                               style={{ fontFamily: style.font, color: signatureColor }}
                               className="text-3xl"
                             >
-                              {signatureTab === 'signature' ? (fullName || 'Shadab') : (initials || 'S')}
+                              {signatureTab === 'signature' ? (fullName || 'Tarique') : (initials || 'T')}
                             </div>
                           </label>
                         ))}

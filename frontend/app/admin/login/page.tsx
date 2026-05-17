@@ -36,15 +36,16 @@ export default function AdminLogin() {
             const data = await res.json();
 
             if (data.success) {
-                // Double check if user is admin
+                // Confirm that the session is actually active before redirecting.
                 const meRes = await fetch(`${API_URL}/me`, { credentials: "include" });
                 const meData = await meRes.json();
 
                 if (meData.authenticated && (meData.user.role === "admin" || meData.user.role === "super_admin")) {
-                    login(meData.user);
-                    router.push("/admin");
+                    login({ ...meData.user, isAdmin: true });
+                    localStorage.setItem("admin_auth", "true");
+                    window.location.replace("/admin");
                 } else {
-                    setError("Access denied. Admin privileges required.");
+                    setError("Login succeeded, but admin session could not be confirmed. Please try again.");
                 }
             } else {
                 setError(data.error || "Invalid credentials");
