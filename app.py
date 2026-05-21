@@ -88,19 +88,7 @@ app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 CORS(
     app,
     supports_credentials=True,
-    resources={
-        r"/*": {
-            "origins": [
-                "http://localhost:3000",
-                "http://localhost:3001",
-                "http://127.0.0.1:3000",
-                "http://127.0.0.1:3001",
-                "http://10.31.97.225:3000",
-                "http://10.31.97.225:3001"
-                "https://docufluxr.vercel.app",
-            ]
-        }
-    }
+    resources={r"/*": {"origins": "*"}}
 )
 
 # Configure Upload Folder
