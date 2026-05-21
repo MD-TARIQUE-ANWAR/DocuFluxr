@@ -9,7 +9,7 @@ const getBaseUrl = () => {
         return "/api";
     }
 
-    return "https://DocuFluxr.onrender.com";
+    return "https://docuflux-backend.onrender.com";
 };
 
 export const API_URL = getBaseUrl();
